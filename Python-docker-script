@@ -2,30 +2,38 @@
 pipeline {
     agent any
 
+    environment {
+        VERSION = 'v1'
+        DOCKER_USER = 'YOUR_DOCKER_USERNAME'
+        IMAGE_NAME = 'python-app'
+    }
+
     stages {
 
         stage('Git Checkout') {
             steps {
                 git branch: 'main',
-                    url: 'YOUR_GITHUB_REPOSITORY_URL'
+                url: 'YOUR_GITHUB_REPOSITORY_URL'
             }
         }
 
         stage('Docker Build') {
             steps {
-                sh 'docker build -t python-app:v1 .'
+                sh '''
+                docker build -t $IMAGE_NAME:$VERSION .
+                '''
             }
         }
 
-        stage('Docker Login & Push') {
+        stage('Docker Push') {
             steps {
                 withDockerRegistry(
                     credentialsId: 'docker-id',
                     url: ''
                 ) {
                     sh '''
-                    docker tag python-app:v1 YOUR_DOCKER_USERNAME/python-app:v1
-                    docker push YOUR_DOCKER_USERNAME/python-app:v1
+                    docker tag $IMAGE_NAME:$VERSION $DOCKER_USER/$IMAGE_NAME:$VERSION
+                    docker push $DOCKER_USER/$IMAGE_NAME:$VERSION
                     '''
                 }
             }
@@ -34,12 +42,13 @@ pipeline {
         stage('Deploy') {
             steps {
                 sh '''
-                docker rm -f python-cont || true
+                docker stop python-cont || true
+                docker rm python-cont || true
 
                 docker run -d \
-                    --name python-cont \
-                    -p 3001:80 \
-                    YOUR_DOCKER_USERNAME/python-app:v1
+                --name python-cont \
+                -p 3001:80 \
+                $DOCKER_USER/$IMAGE_NAME:$VERSION
                 '''
             }
         }
